@@ -1,0 +1,136 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>かんたん文字起こし</title>
+<style>
+body {
+  font-family: sans-serif;
+  background: #f1f5f9;
+  margin: 0;
+  padding: 20px;
+  color: #1e293b;
+}
+main {
+  max-width: 650px;
+  margin: 30px auto;
+  background: white;
+  padding: 24px;
+  border-radius: 16px;
+}
+h1 { text-align: center; }
+button {
+  padding: 14px 20px;
+  margin: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: #2563eb;
+  color: white;
+  font-size: 16px;
+}
+button:disabled { opacity: .5; }
+textarea {
+  width: 100%;
+  min-height: 250px;
+  box-sizing: border-box;
+  padding: 12px;
+  font-size: 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+}
+#status { color: #475569; }
+</style>
+</head>
+<body>
+<main>
+<h1>かんたん文字起こし</h1>
+<p>マイクを押して話してください。</p>
+<button id="start">録音開始</button>
+<button id="stop" disabled>停止</button>
+<p id="status">待機中</p>
+<textarea id="result" placeholder="文字起こし結果がここに表示されます"></textarea>
+<br>
+<button id="copy">文章をコピー</button>
+<button id="save">文章を保存</button>
+</main>
+<script>
+const SpeechRecognition =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+const status = document.getElementById("status");
+const result = document.getElementById("result");
+const start = document.getElementById("start");
+const stop = document.getElementById("stop");
+
+if (!SpeechRecognition) {
+  status.textContent =
+    "このブラウザでは音声認識に対応していません。";
+  start.disabled = true;
+} else {
+  const recognition = new SpeechRecognition();
+  recognition.lang = "ja-JP";
+  recognition.continuous = true;
+  recognition.interimResults = true;
+
+  let finalText = "";
+
+  recognition.onstart = () => {
+    status.textContent = "音声認識中...";
+    start.disabled = true;
+    stop.disabled = false;
+  };
+
+  recognition.onresult = (event) => {
+    let interim = "";
+    for (let i = event.resultIndex;
+         i < event.results.length; i++) {
+      const text = event.results[i][0].transcript;
+      if (event.results[i].isFinal) {
+        finalText += text + "\n";
+      } else {
+        interim += text;
+      }
+    }
+    result.value = finalText + interim;
+  };
+
+  recognition.onerror = (event) => {
+    status.textContent = "エラー：" + event.error;
+  };
+
+  recognition.onend = () => {
+    status.textContent = "停止しました";
+    start.disabled = false;
+    stop.disabled = true;
+  };
+
+  start.onclick = () => {
+    finalText = result.value;
+    recognition.start();
+  };
+
+  stop.onclick = () => recognition.stop();
+}
+
+document.getElementById("copy").onclick = async () => {
+  await navigator.clipboard.writeText(result.value);
+  status.textContent = "コピーしました";
+};
+
+document.getElementById("save").onclick = () => {
+  const blob = new Blob([result.value], {
+    type: "text/plain;charset=utf-8"
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "文字起こし.txt";
+  a.click();
+  URL.revokeObjectURL(url);
+};
+</script>
+</body>
+</html>
